@@ -3,6 +3,8 @@
 The guid is part of every participant's join link, so it must never be enough on its own.
 """
 
+import io
+
 import pytest
 
 
@@ -149,3 +151,25 @@ def test_login_rejects_external_next(app):
     )
     resp = app.test_client().post("/login?next=/notify", data=form)
     assert resp.headers["Location"].endswith("/notify")
+
+
+def _upload(client, plugin_name):
+    data = {"file": (io.BytesIO(b"<p>q</p>"), "q.html"), "plugin_name": plugin_name}
+    return client.post("/utils/upload", data=data, content_type="multipart/form-data")
+
+
+def test_upload_needs_login(app):
+    assert _upload(_client(app), "fastcompare").status_code == 401
+
+
+@pytest.mark.parametrize(
+    "plugin_name,folder",
+    [("fastcompare", "fastcompare"), ("../../x", "x"), ("..", "utils")],
+)
+def test_upload_stays_in_the_cache_folder(
+    app, tmp_path, monkeypatch, plugin_name, folder
+):
+    client = _client(app, "owner@x.cz")
+    monkeypatch.chdir(tmp_path)
+    name = _upload(client, plugin_name).get_json()["upload_name"]
+    assert (tmp_path / "cache" / folder / "uploads" / name).is_file()

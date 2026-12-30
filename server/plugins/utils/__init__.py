@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import secrets
 from flask import Blueprint, jsonify, request, url_for, make_response, render_template
-from flask_login import current_user
+from flask_login import current_user, login_required
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 from common import get_tr, load_languages, multi_lang, load_user_study_config, load_user_study_config_by_guid
@@ -450,12 +450,13 @@ def movie_search():
     return flask.jsonify(res)
 
 @bp.route("/upload", methods=["POST"])
+@login_required
 def upload():
     # TODO limit size of the file somehow
     f = request.files['file']
     # Upload via some "random" name
     sec_file = secure_filename(f.filename)
-    cache_path = os.path.join("cache", request.form.get("plugin_name") or __plugin_name__, "uploads")
+    cache_path = os.path.join("cache", secure_filename(request.form.get("plugin_name", "")) or __plugin_name__, "uploads")
     Path(cache_path).mkdir(parents=True, exist_ok=True)
     f_name = secrets.token_urlsafe(16) + "_" + sec_file
     full_path = os.path.join(cache_path, f_name)
