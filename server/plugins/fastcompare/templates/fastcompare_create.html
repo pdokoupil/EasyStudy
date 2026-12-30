@@ -590,7 +590,7 @@
                 let dataLoaderParam = {};
                 let dataLoaderParams = this.dataLoadersParameters[this.dataLoaderNames.indexOf(this.dataLoader)];
                 for (let p in dataLoaderParams) {
-                  param[p] = dataLoaderParams[p].value;
+                  dataLoaderParam[p] = dataLoaderParams[p].value;
                 }
                 let dataLoaderParameters = dataLoaderParam;
 
