@@ -5,25 +5,8 @@ plugin discovery must skip modules whose optional deps are missing rather than c
 Run from the `server/` directory: `pytest -q`.
 """
 import os
-import tempfile
 
 import pytest
-
-
-# Module-scoped: create_app() uses module-level singletons (db/sess/pm), so it must be
-# called once per process, not per test.
-@pytest.fixture(scope="module")
-def app():
-    # Isolate DB/secret so the test never touches a real deployment.
-    os.environ["SECRET_KEY"] = "test-secret"
-    tmp = tempfile.mkdtemp()
-    os.environ["DATABASE_URL"] = f"sqlite:///{os.path.join(tmp, 'test.sqlite')}"
-
-    from app import create_app  # imported here so env is set first
-
-    application = create_app()
-    application.config.update(TESTING=True)
-    return application
 
 
 def test_app_boots(app):
