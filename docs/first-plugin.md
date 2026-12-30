@@ -39,13 +39,14 @@ def create():
 
 # (b) /initialize — runs after the study is created. Do heavy setup in a BACKGROUND process so the
 #     request returns immediately, then mark the study initialized & active.
+import os
 from multiprocessing import Process
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from models import UserStudy
 
 def long_initialization(guid):
-    session = Session(create_engine('sqlite:///instance/db.sqlite'))
+    session = Session(create_engine(os.environ.get("DATABASE_URL", "sqlite:///instance/db.sqlite")))
     study = session.query(UserStudy).filter(UserStudy.guid == guid).first()
     # ... train models / prepare data ...
     study.initialized = True
