@@ -6,6 +6,7 @@
 
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import time
@@ -34,7 +35,9 @@ from models import UserStudy, Participation, Interaction
 import os
 from flask import Blueprint, jsonify, request, redirect, url_for, make_response, render_template, session
 
-from common import get_tr, load_languages, multi_lang, load_user_study_config
+from flask_login import login_required
+
+from common import can_manage_study, get_tr, load_languages, multi_lang, load_user_study_config, study_owner_required
 from scipy.spatial.distance import squareform, pdist
 
 from cachetools import cached 
@@ -680,6 +683,7 @@ def long_initialization(guid):
     session.close()
 
 @bp.route("/initialize", methods=["GET"])
+@study_owner_required
 def initialize():
     consuming_plugin = request.args.get("consuming_plugin", __plugin_name__)
     guid = request.args.get("guid")
@@ -701,8 +705,16 @@ def questionnaire_exists(conf):
 
 # Plugin specific disposal procedure
 @bp.route("/dispose", methods=["DELETE"])
+@login_required
 def dispose():
-    guid = request.args.get("guid")
+    guid = request.args.get("guid", "")
+    # The guid becomes a directory name that is removed below
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", guid):
+        return "Invalid guid", 400
+    # When called through DELETE /user-study/<id>, the study row is already gone
+    study = UserStudy.query.filter(UserStudy.guid == guid).first()
+    if study is not None and not can_manage_study(study):
+        return "Forbidden", 403
     p = get_cache_path(guid)
     if os.path.exists(p):
         shutil.rmtree(p)
@@ -720,11 +732,13 @@ def finish_user_study():
     return redirect(url_for("utils.finish"))
 
 @bp.route("/results")
+@study_owner_required
 def results():
     guid = request.args.get("guid")
     return render_template("fastcompare_results.html", guid=guid, fetch_results_url=url_for("fastcompare.fetch_results", guid=guid))
 
 @bp.route("/fetch-results/<guid>")
+@study_owner_required
 def fetch_results(guid):
     metrics = load_evaluation_metrics()
     evaluated_metrics = []

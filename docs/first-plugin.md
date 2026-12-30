@@ -43,6 +43,7 @@ import os
 from multiprocessing import Process
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
+from common import study_owner_required
 from models import UserStudy
 
 def long_initialization(guid):
@@ -54,6 +55,7 @@ def long_initialization(guid):
     session.commit(); session.close()
 
 @bp.route("/initialize")
+@study_owner_required
 def initialize():
     guid = request.args.get("guid")
     Process(target=long_initialization, daemon=True, args=(guid,)).start()
@@ -73,6 +75,11 @@ def join():
 
 Optionally add `/results` to provide a custom evaluation view; if you omit it, EasyStudy falls back to
 the default results page from `utils`.
+
+!!! warning "Protect researcher-only endpoints"
+    The study's `guid` is part of the participants' join link, so it is not a secret. Put
+    `@study_owner_required` (from `common`) below the route of every endpoint that shows results,
+    exports data or changes the study. It lets in only the study's creator and admins.
 
 ## 4. Reuse the shared building blocks
 

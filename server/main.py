@@ -8,7 +8,7 @@ import sqlalchemy
 
 from app import pm, db
 from models import Participation, UserStudy
-from common import gen_url_prefix
+from common import can_manage_study, gen_url_prefix, study_owner_required
 
 import json
 
@@ -69,9 +69,7 @@ def existing_user_studies():
     # Admin users see all the user studies while
     # normal users see only user studies created by them
     def filter_cond(x):
-        if current_user.is_admin():
-            return True
-        return x.creator == current_user.get_id()
+        return can_manage_study(x)
 
     return flask.jsonify([{
             "id": x.id,
@@ -97,10 +95,18 @@ def gen_user_study_results_url(parent_plugin, guid):
 def gen_user_study_invitation_url(parent_plugin, guid):
     return f"{gen_url_prefix()}/{parent_plugin}/join?guid={guid}"
 
+# Participations in the studies the logged-in user may manage
+def managed_participations():
+    query = Participation.query
+    if not current_user.is_admin():
+        query = query.join(UserStudy, UserStudy.id == Participation.user_study_id).filter(UserStudy.creator == current_user.get_id())
+    return query
+
 def get_vars(x):
     return {name: value for name, value in vars(x).items() if not name.startswith("_")}
 
 @main.route("/results/<parent_plugin>/<guid>", methods=["GET"])
+@study_owner_required
 def get_results(parent_plugin, guid):
     try:
         url = flask.url_for(f"{parent_plugin}.results", guid=guid)
@@ -109,21 +115,29 @@ def get_results(parent_plugin, guid):
         url = flask.url_for("utils.results", guid=guid)
     return flask.redirect(url)
 
+# The endpoints below expose or change studies and participants' details, so they need a login
+# and only cover studies the user may manage (own ones, or all of them for admins)
 @main.route("/user-study", methods=["GET"])
+@login_required
 def get_user_study():
     user_study_id = flask.request.args.get("user_study_id")
     studies = UserStudy.query.filter(UserStudy.id == user_study_id).all()
     assert len(studies) <= 1
     if studies:
+        if not can_manage_study(studies[0]):
+            return "Forbidden", 403
         return flask.jsonify(get_vars(studies[0]))
     else:
         return "Not found", 404
 
 @main.route("/user-study/<id>", methods=["DELETE"])
+@login_required
 def delete_user_study(id):
     study = UserStudy.query.filter(UserStudy.id == id).first()
     if study is None:
         return "OK"  # already gone
+    if not can_manage_study(study):
+        return "Forbidden", 403
     guid = study.guid
     parent_plugin = study.parent_plugin
     # Remove the DB record FIRST so a study whose initialization was interrupted (server
@@ -139,6 +153,7 @@ def delete_user_study(id):
         return "OK"
 
 @main.route("/user-study-active", methods=["POST"])
+@login_required
 def set_user_study_active():
     data = flask.request.get_json()
     user_study_id = data["user_study_id"]
@@ -146,6 +161,8 @@ def set_user_study_active():
     study = UserStudy.query.filter(UserStudy.id == user_study_id).first()
     if study is None:
         return "Not found", 404
+    if not can_manage_study(study):
+        return "Forbidden", 403
     if not study.initialized:
         return "Cannot activate study that was not initialized yet", 500
     study.active = new_state
@@ -153,26 +170,30 @@ def set_user_study_active():
     return "OK"
 
 @main.route("/user-studies", methods=["GET"])
+@login_required
 def get_user_studies():
     studies = UserStudy.query.all()
-    return flask.jsonify([get_vars(x) for x in studies])
+    return flask.jsonify([get_vars(x) for x in studies if can_manage_study(x)])
 
 @main.route("/participations", methods=["GET"])
+@login_required
 def get_participations():
-    participations = Participation.query.all()
+    participations = managed_participations().all()
     return flask.jsonify([get_vars(x) for x in participations])
 
 @main.route("/user-study-participants", methods=["GET"])
+@login_required
 def get_user_study_participants():
     user_study_id = flask.request.args.get("user_study_id")
-    participants = Participation.query.filter(Participation.user_study_id == user_study_id).with_entities(Participation.participant_email).all()
+    participants = managed_participations().filter(Participation.user_study_id == user_study_id).with_entities(Participation.participant_email).all()
     return flask.jsonify([{"participant_email": x[0]} for x in participants])
 
 # Returns user studies in which the given user participated
 @main.route("/user-participated-user-studies", methods=["GET"])
+@login_required
 def get_user_participated_user_studies():
     user_email = flask.request.args.get("user_email")
-    studies = Participation.query.filter(Participation.participant_email == user_email).with_entities(Participation.user_study_id)
+    studies = managed_participations().filter(Participation.participant_email == user_email).with_entities(Participation.user_study_id)
     return flask.jsonify([{"user_study_id": x[0]} for x in studies])
 
 # Adds a record that user starts participation in a user study

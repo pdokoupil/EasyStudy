@@ -44,7 +44,7 @@ A study plugin exposes a small set of endpoints that EasyStudy calls at the righ
 | `/create` | researcher clicks *Create* | render the parameter form; must end by calling `/create-user-study` |
 | `/initialize` | after creation | do setup (train models…), ideally in a **background daemon**; then mark the study `initialized=True`, `active=True` |
 | `/join` | participant opens the join URL | take over and drive the participant's flow |
-| `/results` *(optional)* | researcher clicks *Results* | custom evaluation view (falls back to `utils` default) |
+| `/results` *(optional)* | researcher clicks *Results* | custom evaluation view (falls back to `utils` default); restrict it with `@study_owner_required` |
 
 See [Write your first plugin](first-plugin.md) for a walkthrough.
 

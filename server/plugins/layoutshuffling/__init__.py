@@ -11,7 +11,7 @@ from plugins.utils.interaction_logging import log_interaction, study_ended
 
 from models import Interaction, Participation, UserStudy
 from app import db
-from common import get_tr, load_languages, multi_lang, load_user_study_config
+from common import get_tr, load_languages, multi_lang, load_user_study_config, study_owner_required
 
 import numpy as np
 
@@ -669,6 +669,7 @@ def long_initialization(guid):
     session.close()
 
 @bp.route("/initialize", methods=["GET"])
+@study_owner_required
 def initialize():
     guid = request.args.get("guid")
     heavy_process = Process(

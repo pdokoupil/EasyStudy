@@ -3,7 +3,8 @@ import json
 import os
 import functools
 
-from flask import request, session
+from flask import abort, current_app, request, session
+from flask_login import current_user
 
 from models import UserStudy
 
@@ -47,6 +48,35 @@ def is_safe_redirect_url(url):
     except ValueError:
         return False
     return not parts.scheme and not parts.netloc
+
+
+def can_manage_study(user_study):
+    """True if the logged-in user created the study or is an admin."""
+    if not current_user.is_authenticated:
+        return False
+    return bool(current_user.is_admin()) or user_study.creator == current_user.get_id()
+
+
+def study_owner_required(func):
+    """Restrict an endpoint taking the study's ``guid`` (URL or query) to its creator/admins.
+
+    The guid is part of the participants' join link, so knowing it must not be enough to see
+    results or to (re)initialize a study. Put it below ``@bp.route(...)``.
+    """
+
+    @functools.wraps(func)
+    def inner(*args, **kwargs):
+        if not current_user.is_authenticated:
+            return current_app.login_manager.unauthorized()
+        guid = kwargs.get("guid") or request.args.get("guid")
+        user_study = UserStudy.query.filter(UserStudy.guid == guid).first()
+        if user_study is None:
+            abort(404)
+        if not can_manage_study(user_study):
+            abort(403)
+        return func(*args, **kwargs)
+
+    return inner
 
 
 def load_languages(base_path):

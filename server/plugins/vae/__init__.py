@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from flask import Blueprint, request, redirect, render_template
 
+from common import study_owner_required
+
 __plugin_name__ = "vae"
 __version__ = "0.1.0"
 __author__ = "Anonymous Author"
@@ -42,6 +44,7 @@ def long_initialization(guid):
 
 
 @bp.route("/initialize", methods=["GET"])
+@study_owner_required
 def initialize():
     guid = request.args.get("guid")
     p = Process(
