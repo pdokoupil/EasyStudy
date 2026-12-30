@@ -56,7 +56,6 @@ dependencies = [
     "Flask-WTF",
     "Flask-PluginKit",
     "bcrypt",
-    "is-safe-url",
     "pandas",
     "numpy",
     "scikit-learn",

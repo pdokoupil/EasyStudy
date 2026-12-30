@@ -1,11 +1,11 @@
 import flask
 
 from flask_login import login_required, current_user, login_user, logout_user
-from is_safe_url import is_safe_url
 
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from app import db
+from common import is_safe_redirect_url
 from models import User, LoginForm, SignupForm
 
 auth = flask.Blueprint('auth', __name__)
@@ -28,10 +28,9 @@ def login_post():
                 return "Invalid username or password"
 
             next = flask.request.args.get('next')
-            # is_safe_url should check if the url is safe for redirects.
-            # See http://flask.pocoo.org/snippets/62/ for an example.
+            # Only follow redirects that stay on this site.
             print(f"next={next}")
-            if next and not is_safe_url(next, {}):
+            if next and not is_safe_redirect_url(next):
                 return flask.abort(400)
 
             return flask.redirect(next or flask.url_for('main.administration'))

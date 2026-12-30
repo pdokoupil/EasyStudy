@@ -9,7 +9,7 @@ from models import UserStudy
 
 from pathlib import Path
 
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 # Get absolute path of the project root
 def get_abs_project_root_path():
@@ -33,6 +33,21 @@ def get_data_root():
 def gen_url_prefix():
     p = urlparse(request.url, ".")
     return f"{p.scheme}://{p.netloc}"
+
+def is_safe_redirect_url(url):
+    """True only for redirect targets that stay on this site (paths without scheme/host)."""
+    if not url or url != url.strip() or any(ord(c) < 32 or ord(c) == 127 for c in url):
+        return False
+    # Browsers treat backslashes as slashes, and "//host" (or "///host") as another host
+    url = url.replace("\\", "/")
+    if url.startswith("//"):
+        return False
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return not parts.scheme and not parts.netloc
+
 
 def load_languages(base_path):
     res = {}
